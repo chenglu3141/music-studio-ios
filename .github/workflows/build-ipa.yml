@@ -17,6 +17,9 @@ concurrency:
   group: build-ipa-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -78,3 +81,10 @@ jobs:
           path: dist/Music-Studio-unsigned.ipa
           retention-days: 30
           if-no-files-found: error
+
+      - name: 发布 Release 供公开下载
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v3.1.1-$(date +%Y%m%d%H%M)"
+          gh release create "$TAG" dist/Music-Studio-unsigned.ipa --title "Music Studio $TAG" --notes "未签名 IPA，导入证书工具签名安装"
