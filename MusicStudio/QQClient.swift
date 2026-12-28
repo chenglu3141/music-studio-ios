@@ -428,7 +428,7 @@ final class QQClient {
     /// 原始歌曲对象 -> 页面歌曲对象
     /// {songMid,songId,type,mediaMid,title,artist,album,coverMid,interval}
     private func normalizeSong(_ song: JSONDict) -> JSONDict? {
-        let mid = str(song["mid"])
+        let mid = QQClient.str(song["mid"])
         guard !mid.isEmpty else { return nil }
         let singers = QQClient.array(song["singer"]) ?? []
         let artist = singers.compactMap { QQClient.dict($0) }
@@ -1631,6 +1631,6 @@ final class QQClient {
 
 private extension Int {
     func clamped(to range: ClosedRange<Int>) -> Int {
-        min(max(self, range.lowerBound), range.upperBound)
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }
 }
