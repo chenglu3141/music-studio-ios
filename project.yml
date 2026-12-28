@@ -1,0 +1,93 @@
+# Music Studio (iOS) — XcodeGen 工程定义
+# 用法 (Mac): brew install xcodegen && xcodegen generate && open MusicStudio.xcodeproj
+# 注意: info.properties 会在 `xcodegen generate` 时生成/覆盖 MusicStudio/Info.plist，
+#       与仓库里实体 Info.plist 内容保持一致，二选一维护即可，改一处记得同步另一处。
+name: MusicStudio
+options:
+  bundleIdPrefix: com.lu
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+targets:
+  MusicStudio:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      # Swift 源码 (MusicStudio/ 下的 .swift 等); Web/Assets/Info.plist 单独声明，避免被当源码拍平
+      - path: MusicStudio
+        excludes:
+          - "Web/**"
+          - "Assets.xcassets/**"
+          - "Info.plist"
+      # Web 必须以 folder reference 加入，保留 Web/assets/covers、Web/assets/icons 目录结构，
+      # 页面里引用的是 assets/covers/... 与 assets/icons/... 相对路径。
+      # Swift 侧加载: Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web")
+      - path: MusicStudio/Web
+        type: folder
+        buildPhase: resources
+      - path: MusicStudio/Assets.xcassets
+        buildPhase: resources
+    info:
+      path: MusicStudio/Info.plist
+      properties:
+        CFBundleDisplayName: Music Studio
+        CFBundleName: MusicStudio
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleInfoDictionaryVersion: "6.0"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - audio
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          # 默认不全开任意加载，只给 QQ 音乐相关域名开例外 (含 http 取流兜底)。
+          # 若真机取流跳到名单外 CDN 且为 http 被 ATS 拦，可临时改 NSAllowsArbitraryLoads: true 验证，
+          # 正式上架需向 Apple 说明理由；自用侧载无此审核问题。
+          NSAllowsArbitraryLoads: false
+          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            qq.com:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionMinimumTLSVersion: TLSv1.0
+            qqmusic.qq.com:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionMinimumTLSVersion: TLSv1.0
+            gtimg.cn:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSExceptionMinimumTLSVersion: TLSv1.0
+            mzstatic.com:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: false
+            itunes.apple.com:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lu.musictree
+        PRODUCT_NAME: MusicStudio
+        MARKETING_VERSION: "3.1.1"
+        CURRENT_PROJECT_VERSION: "311"
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: MusicStudio/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_PREVIEWS: NO
