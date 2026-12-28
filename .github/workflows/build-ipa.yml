@@ -1,0 +1,80 @@
+# Music Studio iOS 云编译：在 GitHub macOS runner 上真编译未签名 IPA 并上传 artifact。
+# 前提：仓库根目录就是本目录（project.yml、MusicStudio/ 在根目录，含 Web/assets/covers 1010 张封面）。
+# 产出：Actions 运行页底部 Artifacts 下载 Music-Studio-unsigned-ipa，解压得 .ipa，
+#       再用自己的证书签名工具导入签名安装（未签名 IPA 不能直接装）。
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:        # Actions 页手动点 Run workflow
+  push:
+    branches: [main, master]
+    paths:
+      - "MusicStudio/**"
+      - "project.yml"
+      - ".github/workflows/build-ipa.yml"
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查 Web 资源与封面
+        run: |
+          test -f MusicStudio/Web/index.html || { echo "::error::缺 MusicStudio/Web/index.html"; exit 1; }
+          COUNT=$(find MusicStudio/Web/assets/covers -type f 2>/dev/null | wc -l | tr -d ' ')
+          echo "本地封面数量: $COUNT"
+          if [ "$COUNT" -lt 100 ]; then
+            echo "::warning::封面只有 $COUNT 张，IPA 将缺本地封面（页面回退网络封面）"
+          fi
+          du -sh MusicStudio/Web
+          xcodebuild -version
+
+      - name: 安装 XcodeGen 并生成工程
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          ls -d MusicStudio.xcodeproj
+
+      - name: 真编译归档（未签名）
+        run: |
+          xcodebuild archive \
+            -project MusicStudio.xcodeproj \
+            -scheme MusicStudio \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/MusicStudio.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: 打包未签名 IPA 并校验可执行文件
+        run: |
+          APP=$(find build/MusicStudio.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP" || { echo "::error::归档里没有 .app"; exit 1; }
+          echo "APP=$APP"
+          test -f "$APP/MusicStudio" || { echo "::error::缺主可执行文件 MusicStudio"; ls -la "$APP"; exit 1; }
+          file "$APP/MusicStudio"
+          test -f "$APP/Web/index.html" || echo "::warning::包内缺 Web/index.html"
+          echo "包内封面: $(find "$APP/Web/assets/covers" -type f 2>/dev/null | wc -l | tr -d ' ') 张"
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP" "Payload/Music Studio.app"
+          zip -qr dist/Music-Studio-unsigned.ipa Payload
+          ls -lh dist/
+          unzip -l dist/Music-Studio-unsigned.ipa | head -n 20
+
+      - name: 上传 IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Music-Studio-unsigned-ipa
+          path: dist/Music-Studio-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
